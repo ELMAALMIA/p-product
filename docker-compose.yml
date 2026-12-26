@@ -1,6 +1,3 @@
-version: '3.9'
-
-
 networks:
   product-network:
     driver: bridge
@@ -50,3 +47,39 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.3
+    container_name: product-keycloak
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+    ports:
+      - "8180:8080"
+    volumes:
+      - ./docker/keycloak/p-product-realm.json:/opt/keycloak/data/import/p-product-realm.json:ro
+    networks:
+      - product-network
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: product-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    networks:
+      - product-network
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: product-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    networks:
+      - product-network
+    depends_on:
+      - prometheus

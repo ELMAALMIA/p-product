@@ -4,8 +4,6 @@ import com.eTrust.product.controller.ProductController;
 import com.eTrust.product.dto.request.ProductRequest;
 import com.eTrust.product.dto.response.ProductResponse;
 import com.eTrust.product.entity.InventoryStatus;
-import com.eTrust.product.security.JwtAuthFilter;
-import com.eTrust.product.security.JwtService;
 import com.eTrust.product.service.ProductService;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,11 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(
-        controllers = ProductController.class,
-        excludeFilters = @ComponentScan.Filter(
-                type = FilterType.ASSIGNABLE_TYPE,
-                classes = JwtAuthFilter.class
-        )
+        controllers = ProductController.class
 )
 class ProductControllerTest {
 
@@ -49,7 +43,6 @@ class ProductControllerTest {
     @Autowired ObjectMapper objectMapper;
 
     @MockitoBean ProductService productService;
-    @MockitoBean JwtService jwtService;
 
     private ProductRequest validRequest;
     private ProductResponse sampleResponse;
