@@ -25,6 +25,8 @@ spec:
           envFrom:
             - configMapRef:
                 name: {{ .Release.Name }}-config
+            - secretRef:
+                name: {{ .Release.Name }}-s3
           env:
             - name: SPRING_DATASOURCE_USERNAME
               value: {{ .Values.secrets.datasourceUsername | quote }}

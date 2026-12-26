@@ -15,3 +15,7 @@ data:
   MANAGEMENT_HEALTH_MAIL_ENABLED: {{ .Values.config.mailHealthEnabled | quote }}
   MAIL_HOST: {{ .Values.config.mailHost | quote }}
   MAIL_PORT: {{ .Values.config.mailPort | quote }}
+  S3_ENDPOINT: {{ .Values.config.s3Endpoint | quote }}
+  S3_PUBLIC_ENDPOINT: {{ .Values.config.s3PublicEndpoint | quote }}
+  S3_REGION: {{ .Values.config.s3Region | quote }}
+  S3_BUCKET: {{ .Values.config.s3Bucket | quote }}

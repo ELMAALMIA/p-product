@@ -21,10 +21,17 @@ config:
   mailHealthEnabled: "false"
   mailHost: "mailpit"
   mailPort: "1025"
+  s3Endpoint: "http://rustfs:9000"
+  # Address used in download links: must be reachable by the browser
+  s3PublicEndpoint: "http://localhost:9000"
+  s3Region: "us-east-1"
+  s3Bucket: "p-product"
 
 secrets:
   datasourceUsername: "postgres"
   datasourcePassword: "password"
+  s3AccessKey: "product-dev"
+  s3SecretKey: "product-dev-secret"
 
 resources:
   requests:

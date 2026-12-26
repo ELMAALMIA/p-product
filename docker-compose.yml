@@ -5,6 +5,7 @@ networks:
 volumes:
   postgres-data:
   pgadmin-data:
+  rustfs-data:
 
 services:
   postgres:
@@ -70,6 +71,23 @@ services:
     ports:
       - "1025:1025"
       - "8025:8025"
+    networks:
+      - product-network
+
+  # S3-compatible storage: API on http://localhost:9000, console on http://localhost:9001/rustfs/console/
+  rustfs:
+    image: rustfs/rustfs:1.1.0
+    container_name: product-rustfs
+    restart: unless-stopped
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:-product-dev}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:-product-dev-secret}
+      RUSTFS_CONSOLE_ENABLE: "true"
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - rustfs-data:/data
     networks:
       - product-network
 
