@@ -1,0 +1,40 @@
+replicaCount: 1
+
+image:
+  repository: p-product
+  tag: local
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 8088
+
+config:
+  serverPort: "8088"
+  datasourceUrl: "jdbc:postgresql://postgres:5432/productdb"
+  keycloakIssuerUri: "http://keycloak:8080/realms/p-product"
+  mailHealthEnabled: "false"
+
+secrets:
+  datasourceUsername: "postgres"
+  datasourcePassword: "password"
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: 1000m
+    memory: 1Gi
+
+probes:
+  liveness:
+    path: /actuator/health/liveness
+    initialDelaySeconds: 30
+    periodSeconds: 15
+    failureThreshold: 3
+  readiness:
+    path: /actuator/health/readiness
+    initialDelaySeconds: 20
+    periodSeconds: 10
+    failureThreshold: 3
