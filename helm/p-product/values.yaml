@@ -13,6 +13,11 @@ config:
   serverPort: "8088"
   datasourceUrl: "jdbc:postgresql://postgres:5432/productdb"
   keycloakIssuerUri: "http://keycloak:8080/realms/p-product"
+  # Optional: where the app fetches Keycloak signing keys. Set it when the token issuer
+  # (keycloakIssuerUri) is not reachable from inside the pod, e.g. localhost.
+  keycloakJwkSetUri: ""
+  # "update" keeps tables across restarts; create-drop loses them on every rollout
+  jpaDdlAuto: "update"
   mailHealthEnabled: "false"
 
 secrets:
