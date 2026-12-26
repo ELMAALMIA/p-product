@@ -4,6 +4,8 @@ import com.eTrust.product.dto.request.ProductRequest;
 import com.eTrust.product.dto.response.ProductResponse;
 import com.eTrust.product.entity.InventoryStatus;
 import com.eTrust.product.entity.ProductEntity;
+import com.eTrust.product.event.ProductCreatedEvent;
+import com.eTrust.product.event.ProductDeletedEvent;
 import com.eTrust.product.exception.ResourceNotFoundException;
 import com.eTrust.product.mapper.ProductMapper;
 import com.eTrust.product.repository.ProductRepository;
@@ -12,12 +14,16 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEvent;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 
 import java.time.Instant;
 import java.util.List;
@@ -229,5 +235,39 @@ class ProductServiceImplTest {
                 .isInstanceOf(ResourceNotFoundException.class);
 
         verify(repository, never()).deleteById(any());
+    }
+
+    @Test
+    @DisplayName("create() : should notify the email from the Keycloak token")
+    void create_usesEmailClaim() {
+        authenticateWithToken("user@example.test");
+        when(repository.findByCode("PROD001")).thenReturn(Optional.empty());
+        when(mapper.toEntity(request)).thenReturn(entity);
+        when(repository.save(entity)).thenReturn(entity);
+
+        service.create(request);
+
+        ArgumentCaptor<ApplicationEvent> event = ArgumentCaptor.forClass(ApplicationEvent.class);
+        verify(eventPublisher).publishEvent(event.capture());
+        assertThat(((ProductCreatedEvent) event.getValue()).getUserEmail()).isEqualTo("user@example.test");
+    }
+
+    @Test
+    @DisplayName("delete() : should have no recipient when the token has no email")
+    void delete_withoutEmailClaim() {
+        authenticateWithToken(null);
+        when(repository.existsById(1L)).thenReturn(true);
+
+        service.delete(1L);
+
+        ArgumentCaptor<ApplicationEvent> event = ArgumentCaptor.forClass(ApplicationEvent.class);
+        verify(eventPublisher).publishEvent(event.capture());
+        assertThat(((ProductDeletedEvent) event.getValue()).getUserEmail()).isNull();
+    }
+
+    private void authenticateWithToken(String email) {
+        Jwt.Builder jwt = Jwt.withTokenValue("token").header("alg", "none").subject("user-id");
+        if (email != null) jwt.claim("email", email);
+        SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jwt.build()));
     }
 }

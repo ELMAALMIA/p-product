@@ -14,7 +14,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Primary;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -103,9 +105,13 @@ public class ProductServiceImpl implements ProductService {
         return mapper.toResponse(saved);
     }
 
+    /** Email claim of the caller's Keycloak token, or null when there is none. */
     private String getCurrentUserEmail() {
-        String username = SecurityContextHolder.getContext().getAuthentication().getName();
-        return username + "@gmail.com";
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication != null && authentication.getPrincipal() instanceof Jwt jwt) {
+            return jwt.getClaimAsString("email");
+        }
+        return null;
     }
 
     private String generateReference() {

@@ -25,6 +25,10 @@ public class EmailServiceImpl implements EmailService {
 
     @Override
     public void sendNotification(String to, String subject, String body) {
+        if (to == null || to.isBlank()) {
+            log.warn("[EMAIL] Skipped, user has no email address: subject={}", subject);
+            return;
+        }
         try {
             SimpleMailMessage message = new SimpleMailMessage();
             message.setTo(to);
