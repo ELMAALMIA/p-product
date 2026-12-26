@@ -19,6 +19,8 @@ config:
   # "update" keeps tables across restarts; create-drop loses them on every rollout
   jpaDdlAuto: "update"
   mailHealthEnabled: "false"
+  mailHost: "mailpit"
+  mailPort: "1025"
 
 secrets:
   datasourceUsername: "postgres"

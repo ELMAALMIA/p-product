@@ -13,3 +13,5 @@ data:
   {{- end }}
   SPRING_JPA_HIBERNATE_DDL_AUTO: {{ .Values.config.jpaDdlAuto | quote }}
   MANAGEMENT_HEALTH_MAIL_ENABLED: {{ .Values.config.mailHealthEnabled | quote }}
+  MAIL_HOST: {{ .Values.config.mailHost | quote }}
+  MAIL_PORT: {{ .Values.config.mailPort | quote }}
