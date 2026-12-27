@@ -36,6 +36,12 @@ A RESTful API for product management built with **Spring Boot 3**, secured with 
 
 ## Architecture
 
+![p-product architecture: Kubernetes, Helm, Keycloak, PostgreSQL, S3 storage and the steps of adding a product](docs/architecture.png)
+
+To edit the diagram, open [docs/architecture.drawio](docs/architecture.drawio) in [draw.io](https://app.diagrams.net).
+
+### Code structure
+
 ```
 ├── controller/        # REST controllers
 ├── service/           # Business logic 
