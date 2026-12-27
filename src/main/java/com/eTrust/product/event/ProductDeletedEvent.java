@@ -1,19 +1,23 @@
 package com.eTrust.product.event;
 
+import com.eTrust.product.entity.ProductEntity;
 import org.springframework.context.ApplicationEvent;
 
 public class ProductDeletedEvent extends ApplicationEvent {
 
-    private final Long productId;
-    private final String userEmail;
+    private final ProductEntity product;
+    private final EventUser user;
 
-    public ProductDeletedEvent(Object source, Long productId, String userEmail) {
+    /** @param product the product as it was just before its deletion */
+    public ProductDeletedEvent(Object source, ProductEntity product, EventUser user) {
         super(source);
-        this.productId = productId;
-        this.userEmail = userEmail;
+        this.product = product;
+        this.user = user;
     }
 
-    public Long getProductId() { return productId; }
+    public ProductEntity getProduct() { return product; }
 
-    public String getUserEmail() { return userEmail; }
+    public String getUserName() { return user.name(); }
+
+    public String getUserEmail() { return user.email(); }
 }

@@ -233,6 +233,27 @@ class ProductIntegrationTest {
                 .andExpect(jsonPath("$.intact").value(true));
     }
 
+    @Test
+    @Order(12)
+    @DisplayName("DELETE /products/{id} — keeps the sheet and archives a deletion certificate")
+    void delete_archivesCertificate() throws Exception {
+        String body = mockMvc.perform(post("/api/v1/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(buildRequest("PROD001"))))
+                .andReturn().getResponse().getContentAsString();
+        String productUrl = "/api/v1/products/" + objectMapper.readTree(body).get("id").asLong();
+        await().pollInSameThread().untilAsserted(() ->
+                mockMvc.perform(get(productUrl + "/documents")).andExpect(jsonPath("$", hasSize(1))));
+
+        mockMvc.perform(delete(productUrl)).andExpect(status().isNoContent());
+
+        await().pollInSameThread().untilAsserted(() ->
+                mockMvc.perform(get(productUrl + "/documents"))
+                        .andExpect(jsonPath("$", hasSize(2)))
+                        .andExpect(jsonPath("$[0].type").value("PRODUCT_SHEET"))
+                        .andExpect(jsonPath("$[1].type").value("DELETION_CERTIFICATE")));
+    }
+
     private ProductRequest buildRequest(String code) {
         return new ProductRequest(
                 code, "iPhone 15 Pro", "Latest Apple smartphone",

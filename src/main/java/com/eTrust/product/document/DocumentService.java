@@ -41,6 +41,20 @@ public class DocumentService {
         return archive(product, DocumentType.PRODUCT_SHEET, "product-sheet.pdf", pdf, userName);
     }
 
+    /** Creates the proof of deletion: what was deleted, when and by whom. */
+    public DocumentResponse createDeletionCertificate(ProductEntity product, String userName, Instant deletedAt) {
+        Map<String, String> rows = productRows(product);
+        rows.put("Added on", format(product.getCreatedAt()));
+        rows.put("Deleted on", format(deletedAt));
+        rows.put("Deleted by", userName);
+        rows.put("Product sheet SHA-256", repository
+                .findFirstByProductIdAndTypeOrderByIdDesc(product.getId(), DocumentType.PRODUCT_SHEET.name())
+                .map(ProductDocumentEntity::getSha256)
+                .orElse("No product sheet archived"));
+        byte[] pdf = renderer.render("Deletion certificate", null, rows);
+        return archive(product, DocumentType.DELETION_CERTIFICATE, "deletion-certificate.pdf", pdf, userName);
+    }
+
     public List<DocumentResponse> findByProduct(Long productId) {
         return repository.findByProductIdOrderById(productId).stream().map(this::toResponse).toList();
     }

@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
+import java.time.Instant;
 import java.util.function.Supplier;
 
 @Component
@@ -44,8 +45,11 @@ public class ProductEventListener {
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onProductDeleted(ProductDeletedEvent event) {
-        log.info("[EVENT] Product deleted — id={}", event.getProductId());
-        emailService.sendProductDeletedNotification(event.getUserEmail(), event.getProductId());
+        log.info("[EVENT] Product deleted — id={}", event.getProduct().getId());
+        String certificateUrl = createDocument(() -> documentService.createDeletionCertificate(
+                event.getProduct(), event.getUserName(), Instant.ofEpochMilli(event.getTimestamp())));
+        emailService.sendProductDeletedNotification(
+                event.getUserEmail(), event.getProduct().getId(), certificateUrl);
     }
 
     /** Returns the download link, or null on failure: the email must still be sent. */

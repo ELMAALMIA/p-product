@@ -51,7 +51,9 @@ public class EmailServiceImpl implements EmailService {
     }
 
     @Override
-    public void sendProductDeletedNotification(String to, Long productId) {
-        sendNotification(to, SUBJECT_DELETED, String.format(BODY_DELETED, productId));
+    public void sendProductDeletedNotification(String to, Long productId, String certificateUrl) {
+        String body = String.format(BODY_DELETED, productId);
+        if (certificateUrl != null) body += String.format(BODY_LINK, "Deletion certificate", certificateUrl);
+        sendNotification(to, SUBJECT_DELETED, body);
     }
 }

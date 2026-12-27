@@ -34,7 +34,7 @@ public class PdfRenderer {
     private static final String FONT = "/org/apache/pdfbox/resources/ttf/LiberationSans-Regular.ttf";
     private static final float MARGIN = 50;
     private static final float LABEL_WIDTH = 130;
-    private static final float TEXT_SIZE = 11;
+    private static final float TEXT_SIZE = 10; // keeps a SHA-256 hash on one line
     private static final float LINE_HEIGHT = 16;
     private static final float IMAGE_MAX_SIDE = 180;
     private static final int IMAGE_MAX_PIXELS = 4000;

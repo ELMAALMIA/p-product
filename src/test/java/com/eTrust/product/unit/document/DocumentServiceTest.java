@@ -89,6 +89,22 @@ class DocumentServiceTest {
     }
 
     @Test
+    @DisplayName("createDeletionCertificate() : should say what was deleted, when, by whom, and quote the sheet hash")
+    void certificate_isStored() throws IOException {
+        when(repository.save(any())).then(returnsFirstArg());
+        ProductDocumentEntity sheet = new ProductDocumentEntity(
+                1L, DocumentType.PRODUCT_SHEET, SHEET_KEY, "a".repeat(64), 10, "ayoub", Instant.now());
+        when(repository.findFirstByProductIdAndTypeOrderByIdDesc(1L, "PRODUCT_SHEET")).thenReturn(Optional.of(sheet));
+
+        DocumentResponse certificate = service.createDeletionCertificate(
+                product, "auditor", Instant.parse("2026-12-27T09:30:00Z"));
+
+        assertThat(certificate.type()).isEqualTo(DocumentType.DELETION_CERTIFICATE);
+        assertThat(textOf("products/REF-ABC12345/deletion-certificate.pdf"))
+                .contains("Deletion certificate", "REF-ABC12345", "2026-12-27T09:30:00Z", "auditor", "a".repeat(64));
+    }
+
+    @Test
     @DisplayName("verify() : should detect a modified or missing file")
     void verify_detectsChanges() {
         when(repository.save(any())).then(returnsFirstArg());

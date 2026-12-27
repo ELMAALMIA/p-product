@@ -218,23 +218,23 @@ class ProductServiceImplTest {
     @Test
     @DisplayName("delete() : should delete existing product")
     void delete_success() {
-        when(repository.existsById(1L)).thenReturn(true);
+        when(repository.findById(1L)).thenReturn(Optional.of(entity));
 
         service.delete(1L);
 
-        verify(repository).deleteById(1L);
+        verify(repository).delete(entity);
         verify(eventPublisher).publishEvent(any());
     }
 
     @Test
     @DisplayName("delete() : should throw when product not found")
     void delete_notFound_throws() {
-        when(repository.existsById(99L)).thenReturn(false);
+        when(repository.findById(99L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.delete(99L))
                 .isInstanceOf(ResourceNotFoundException.class);
 
-        verify(repository, never()).deleteById(any());
+        verify(repository, never()).delete(any());
     }
 
     @Test
@@ -256,7 +256,7 @@ class ProductServiceImplTest {
     @DisplayName("delete() : should have no recipient when the token has no email")
     void delete_withoutEmailClaim() {
         authenticateWithToken(null);
-        when(repository.existsById(1L)).thenReturn(true);
+        when(repository.findById(1L)).thenReturn(Optional.of(entity));
 
         service.delete(1L);
 

@@ -85,9 +85,9 @@ public class ProductServiceImpl implements ProductService {
     @Override
     @Transactional
     public void delete(Long id) {
-        if (!repository.existsById(id)) throw new ResourceNotFoundException("Product", id);
-        repository.deleteById(id);
-        eventPublisher.publishEvent(new ProductDeletedEvent(this, id, getCurrentUser().email()));
+        ProductEntity product = getOrThrow(id);
+        repository.delete(product);
+        eventPublisher.publishEvent(new ProductDeletedEvent(this, product, getCurrentUser()));
         log.info("Product deleted id={}", id);
     }
 
