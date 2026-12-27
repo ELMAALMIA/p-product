@@ -1,0 +1,54 @@
+replicaCount: 1
+
+image:
+  repository: p-product
+  tag: local
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 8088
+
+config:
+  serverPort: "8088"
+  datasourceUrl: "jdbc:postgresql://postgres:5432/productdb"
+  keycloakIssuerUri: "http://keycloak:8080/realms/p-product"
+  # Optional: where the app fetches Keycloak signing keys. Set it when the token issuer
+  # (keycloakIssuerUri) is not reachable from inside the pod, e.g. localhost.
+  keycloakJwkSetUri: ""
+  # "update" keeps tables across restarts; create-drop loses them on every rollout
+  jpaDdlAuto: "update"
+  mailHealthEnabled: "false"
+  mailHost: "mailpit"
+  mailPort: "1025"
+  s3Endpoint: "http://rustfs:9000"
+  # Address used in download links: must be reachable by the browser
+  s3PublicEndpoint: "http://localhost:9000"
+  s3Region: "us-east-1"
+  s3Bucket: "p-product"
+
+secrets:
+  datasourceUsername: "postgres"
+  datasourcePassword: "password"
+  s3AccessKey: "product-dev"
+  s3SecretKey: "product-dev-secret"
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: 1000m
+    memory: 1Gi
+
+probes:
+  liveness:
+    path: /actuator/health/liveness
+    initialDelaySeconds: 30
+    periodSeconds: 15
+    failureThreshold: 3
+  readiness:
+    path: /actuator/health/readiness
+    initialDelaySeconds: 20
+    periodSeconds: 10
+    failureThreshold: 3

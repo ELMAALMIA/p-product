@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-config
+  labels:
+    app: {{ .Chart.Name }}
+data:
+  SERVER_PORT: {{ .Values.config.serverPort | quote }}
+  SPRING_DATASOURCE_URL: {{ .Values.config.datasourceUrl | quote }}
+  SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: {{ .Values.config.keycloakIssuerUri | quote }}
+  {{- if .Values.config.keycloakJwkSetUri }}
+  SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: {{ .Values.config.keycloakJwkSetUri | quote }}
+  {{- end }}
+  SPRING_JPA_HIBERNATE_DDL_AUTO: {{ .Values.config.jpaDdlAuto | quote }}
+  MANAGEMENT_HEALTH_MAIL_ENABLED: {{ .Values.config.mailHealthEnabled | quote }}
+  MAIL_HOST: {{ .Values.config.mailHost | quote }}
+  MAIL_PORT: {{ .Values.config.mailPort | quote }}
+  S3_ENDPOINT: {{ .Values.config.s3Endpoint | quote }}
+  S3_PUBLIC_ENDPOINT: {{ .Values.config.s3PublicEndpoint | quote }}
+  S3_REGION: {{ .Values.config.s3Region | quote }}
+  S3_BUCKET: {{ .Values.config.s3Bucket | quote }}

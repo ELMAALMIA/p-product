@@ -1,0 +1,6 @@
+apiVersion: v2
+name: p-product
+description: Cloud-native Spring Boot 4.2.0 product microservice secured with Keycloak OAuth2
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

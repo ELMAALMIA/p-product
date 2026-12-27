@@ -1,6 +1,6 @@
 # Product Management API
 
-A RESTful API for product management built with **Spring Boot 3**, secured with **JWT authentication** (access + refresh tokens), and documented with **Swagger/OpenAPI**.
+A RESTful API for managing products, built with **Spring Boot 4.2**. Users log in through **Keycloak**, documents are archived in **S3 storage**, and the app runs on **Kubernetes** with a **Helm** chart.
 
 ---
 
@@ -9,207 +9,170 @@ A RESTful API for product management built with **Spring Boot 3**, secured with 
 - [Tech Stack](#tech-stack)
 - [Architecture](#architecture)
 - [Getting Started](#getting-started)
-- [API Documentation (Swagger)](#api-documentation-swagger)
 - [Authentication](#authentication)
+- [API Documentation (Swagger)](#api-documentation-swagger)
 - [API Endpoints](#api-endpoints)
-- [Running Tests](#running-tests)
+- [Archived Documents](#archived-documents)
 - [Email Notifications](#email-notifications)
+- [Monitoring](#monitoring)
+- [Deploy to Kubernetes](#deploy-to-kubernetes)
+- [Running Tests](#running-tests)
 - [Environment Variables](#environment-variables)
+- [Known Limits](#known-limits)
 
 ---
 
 ## Tech Stack
 
-| Layer          | Technology                          |
-|----------------|-------------------------------------|
-| Language       | Java 17                             |
-| Framework      | Spring Boot 3.2.3                   |
-| Security       | Spring Security + JWT (jjwt 0.12.5) |
-| Database       | PostgreSQL 16                       |
-| ORM            | Spring Data JPA / Hibernate         |
-| Testing        | JUnit 5, Mockito, H2 (in-memory)   |
-| Documentation  | springdoc-openapi (Swagger UI)      |
-| Email          | Spring Mail (SMTP)                  |
-| Containerization | Docker, Docker Compose            |
+| Layer         | Technology                                              |
+|---------------|---------------------------------------------------------|
+| Language      | Java 17                                                 |
+| Framework     | Spring Boot 4.2.0                                       |
+| Security      | Keycloak 26.8.3, Spring Security OAuth2 Resource Server |
+| Database      | PostgreSQL 16, Spring Data JPA / Hibernate              |
+| File storage  | S3 API (AWS SDK v2), RustFS locally                     |
+| PDF           | Apache PDFBox                                           |
+| Email         | Spring Mail, Mailpit locally                            |
+| Monitoring    | Spring Boot Actuator, Prometheus, Grafana               |
+| Documentation | springdoc-openapi (Swagger UI)                          |
+| Testing       | JUnit 5, Mockito, H2 (in-memory)                        |
+| Deployment    | Docker, Docker Compose, Kubernetes, Helm                |
 
 ---
 
 ## Architecture
 
+![p-product architecture: Kubernetes, Helm, Keycloak, PostgreSQL, S3 storage and the steps of adding a product](docs/architecture.png)
+
+To edit the diagram, open [docs/architecture.drawio](docs/architecture.drawio) in [draw.io](https://app.diagrams.net).
+
+### Code structure
+
 ```
-├── controller/        # REST controllers
-├── service/           # Business logic 
-├── repository/        # Spring Data JPA repositories
-├── entity/            # JPA entities 
-├── dto/               # Request/Response DTOs 
-├── mapper/            # Entity <-> DTO mapping 
-├── security/          # JWT filter, JWT service, UserDetails config
-├── config/            # Security, OpenAPI, JPA Auditing, ModelMapper, Email
-├── event/             # Domain events 
-├── exception/         # Global exception handler, custom exceptions
+src/main/java/com/eTrust/product
+├── config/        # Security, S3, OpenAPI, JPA auditing, ModelMapper
+├── controller/    # Product endpoints
+├── document/      # PDF documents: creation, listing, verification
+├── dto/           # Request and response objects
+├── entity/        # JPA entities
+├── event/         # "Product created" and "product deleted" events
+├── exception/     # Global exception handler
+├── mapper/        # Entity <-> DTO mapping
+├── repository/    # Spring Data JPA repositories
+├── service/       # Business logic and email
+└── storage/       # S3 file storage
+
+helm/p-product/    # Helm chart
+docker/            # Keycloak realm, pgAdmin and PostgreSQL setup
+monitoring/        # Prometheus settings and Grafana dashboard
+postman/           # Postman collection
 ```
 
 ---
 
 ## Getting Started
 
-### Prerequisites
+**You need:** Java 17+, Maven 3.8+ and Docker.
 
-- Java 17+
-- Maven 3.8+
-- PostgreSQL 16 (or Docker)
-
-### Option A — Docker (recommended)
+### 1. Start the services
 
 ```bash
 docker compose up -d
 ```
 
-This starts:
-- **PostgreSQL** on port `5432` (db: `productdb`, user: `postgres`, password: `postgres123`)
-- **pgAdmin** on port `5050` (email: `admin@admin.com`, password: `admin123`)
+| Service        | Address                                | Local login                          |
+|----------------|----------------------------------------|--------------------------------------|
+| Keycloak       | http://localhost:8180                  | `admin` / `admin`                    |
+| PostgreSQL     | `localhost:5432`, database `productdb` | `postgres` / `postgres123`           |
+| RustFS console | http://localhost:9001/rustfs/console/  | `product-dev` / `product-dev-secret` |
+| Mailpit        | http://localhost:8025                  | none                                 |
+| pgAdmin        | http://localhost:5050                  | `admin@admin.com` / `admin123`       |
+| Prometheus     | http://localhost:9090                  | none                                 |
+| Grafana        | http://localhost:3000                  | `admin` / `admin`                    |
 
-Then run the app:
+These logins are for local development only. Never use them on a real server.
+
+### 2. Create a user in Keycloak
+
+The `p-product` realm is imported automatically, but it has no users.
+
+1. Open http://localhost:8180 and log in as `admin`.
+2. Switch to the `p-product` realm, then choose **Users > Create new user**.
+3. Fill in the username, **email, first name and last name**. Keycloak can refuse the login if they are missing, and notifications need the email.
+4. In the **Credentials** tab, set a password and turn **Temporary** off.
+
+### 3. Run the app
 
 ```bash
 mvn spring-boot:run
 ```
 
-### Option B — Local PostgreSQL
+The app starts on http://localhost:8088.
 
-1. Create the database:
-
-```sql
-CREATE DATABASE productdb;
-```
-
-2. Run the application:
-
-```bash
-mvn spring-boot:run
-```
-
-The app starts on **port 8088** by default.
-
----
-
-## API Documentation (Swagger)
-
-Once the application is running, access the interactive API documentation:
-
-| Resource       | URL                                                        |
-|----------------|------------------------------------------------------------|
-| **Swagger UI** | [http://localhost:8088/swagger-ui/index.html](http://localhost:8088/swagger-ui/index.html) |
-| **OpenAPI JSON** | [http://localhost:8088/api-docs](http://localhost:8088/api-docs) |
-
-### Swagger UI Preview
-
-#### All Endpoints Overview
-![Swagger UI](docs/swagger-ui.png)
-
-#### Auth Endpoints – Login Example
-![Auth Endpoints](docs/swagger-auth.png)
-
-#### Product Endpoints – Create Product (Base64 Image)
-![Product Endpoints](docs/swagger-products.png)
-#### Product Endpoints – Create Product (Multipart Image Upload)
-![Product Endpoints](docs/swagger-products-v2.png)
-
-
+> **Warning:** outside Kubernetes, the app recreates its tables at each start and deletes them when it stops (`ddl-auto=create-drop`). Don't run it this way against a database you want to keep, including the one used by the Kubernetes deployment below.
 
 ---
 
 ## Authentication
 
-The API uses **stateless JWT** authentication with a **short-lived access token + refresh token** pattern.
+Keycloak checks the password and issues a JWT. The API only validates the token.
 
-### Login
+**Get a token:**
 
-```http
-POST /api/v1/auth/login
-Content-Type: application/json
-
-{
-  "username": "admin",
-  "password": "admin123"
-}
+```bash
+curl -s http://localhost:8180/realms/p-product/protocol/openid-connect/token \
+  -d grant_type=password \
+  -d client_id=p-product-api \
+  -d username=<username> \
+  -d password=<password>
 ```
 
-**Response:**
+**Use the `access_token` from the response:**
 
-```json
-{
-  "accessToken": "<jwt>",
-  "refreshToken": "<uuid>",
-  "type": "Bearer",
-  "expiresIn": 300000
-}
+```bash
+curl http://localhost:8088/api/v1/products -H "Authorization: Bearer <access_token>"
 ```
 
-### Using the token
+Always get the token from `localhost:8180`: the app rejects tokens issued under another address.
 
-Add the access token to all protected requests:
+**Public endpoints:** `/swagger-ui/**`, `/api-docs/**`, `/actuator/health/**` and `/actuator/prometheus`. Everything else needs a token.
 
-```
-Authorization: Bearer <accessToken>
-```
+The [Postman collection](postman/p-product-keycloak.postman_collection.json) contains these requests. Set its `username` and `password` variables to the user you created.
 
-### Refresh token
+---
 
-When the access token expires, use the refresh token to get a new pair:
+## API Documentation (Swagger)
 
-```http
-POST /api/v1/auth/refresh
-Content-Type: application/json
+| Resource         | URL                                         |
+|------------------|---------------------------------------------|
+| **Swagger UI**   | http://localhost:8088/swagger-ui/index.html |
+| **OpenAPI JSON** | http://localhost:8088/api-docs              |
 
-{
-  "refreshToken": "<uuid>"
-}
-```
+Click **Authorize** and paste a token to try the endpoints.
 
-### Logout
-
-Invalidates the refresh token:
-
-```http
-POST /api/v1/auth/logout
-Content-Type: application/json
-
-{
-  "refreshToken": "<uuid>"
-}
-```
-
-### Public endpoints (no auth required)
-
-- `POST /api/v1/auth/login`
-- `POST /api/v1/auth/refresh`
-- `GET /swagger-ui/**`
-- `GET /api-docs/**`
+![Swagger UI](docs/swagger-ui.png)
 
 ---
 
 ## API Endpoints
 
-### Products — `/api/v1/products`
+| Method   | Endpoint                          | Description                                     |
+|----------|-----------------------------------|-------------------------------------------------|
+| `POST`   | `/api/v1/products`                | Create a product (JSON body)                    |
+| `POST`   | `/api/v1/products/v2`             | Create a product with an image file (100 KB max) |
+| `GET`    | `/api/v1/products`                | List products, with optional filters            |
+| `GET`    | `/api/v1/products/{id}`           | Get a product                                   |
+| `PUT`    | `/api/v1/products/{id}`           | Update a product                                |
+| `DELETE` | `/api/v1/products/{id}`           | Delete a product                                |
+| `GET`    | `/api/v1/products/{id}/documents` | List a product's documents, even after deletion |
+| `GET`    | `/api/v1/documents/{id}/verify`   | Check that a document hasn't changed            |
 
-All product endpoints require a valid `Authorization: Bearer <token>` header.
+**Filters** on `GET /api/v1/products`:
 
-| Method   | Endpoint                | Description                        |
-|----------|-------------------------|------------------------------------|
-| `POST`   | `/api/v1/products`      | Create a product (JSON body)       |
-| `POST`   | `/api/v1/products/v2`   | Create a product with image upload |
-| `GET`    | `/api/v1/products`      | List all products (with filters)   |
-| `GET`    | `/api/v1/products/{id}` | Get a product by ID                |
-| `PUT`    | `/api/v1/products/{id}` | Update a product                   |
-| `DELETE` | `/api/v1/products/{id}` | Delete a product                   |
-
-**Query filters** on `GET /api/v1/products`:
-
-| Parameter         | Type   | Description                              |
-|-------------------|--------|------------------------------------------|
-| `inventoryStatus` | string | Filter by status: `INSTOCK`, `LOWSTOCK`, `OUTOFSTOCK` |
-| `category`        | string | Filter by category name                  |
+| Parameter         | Description                           |
+|-------------------|---------------------------------------|
+| `inventoryStatus` | `INSTOCK`, `LOWSTOCK` or `OUTOFSTOCK` |
+| `category`        | Exact category name                   |
 
 **Product request body:**
 
@@ -228,86 +191,159 @@ All product endpoints require a valid `Authorization: Bearer <token>` header.
 }
 ```
 
-**Product response:**
-
-```json
-{
-  "id": 1,
-  "code": "PROD001",
-  "name": "iPhone 15 Pro",
-  "description": "Latest Apple smartphone",
-  "image": "data:image/png;base64,...",
-  "category": "Electronics",
-  "price": 999.99,
-  "quantity": 10,
-  "internalReference": "REF-A1B2C3D4",
-  "shellId": 1,
-  "inventoryStatus": "INSTOCK",
-  "rating": 4.5,
-  "createdAt": "2026-03-08T21:30:00Z",
-  "updatedAt": "2026-03-08T21:30:00Z"
-}
-```
-
-### Auth — `/api/v1/auth`
-
-| Method | Endpoint              | Description                  | Auth required |
-|--------|-----------------------|------------------------------|---------------|
-| `POST` | `/api/v1/auth/login`  | Login and get token pair     | No            |
-| `POST` | `/api/v1/auth/refresh`| Refresh access token         | No            |
-| `POST` | `/api/v1/auth/logout` | Invalidate refresh token     | No            |
+The response contains the same fields, plus `id`, `internalReference`, `createdAt` and `updatedAt`.
 
 ---
 
-## Running Tests
+## Archived Documents
 
-The project includes **47 tests** covering unit and integration layers:
+| Event           | PDF created          | Contents                                                              |
+|-----------------|----------------------|-----------------------------------------------------------------------|
+| Product added   | Product sheet        | Product details, image, date and author                               |
+| Product deleted | Deletion certificate | What was deleted, when and by whom, and the hash of the product sheet |
 
-| Test class                   | Type        | Count | Description                          |
-|------------------------------|-------------|-------|--------------------------------------|
-| `ProductControllerTest`      | Unit        | 10    | Controller layer with `@WebMvcTest`  |
-| `ProductServiceImplTest`     | Unit        | 12    | Service layer with Mockito           |
-| `ProductRepositoryTest`      | Unit        | 9     | Repository layer with `@DataJpaTest` |
-| `ProductIntegrationTest`     | Integration | 10    | Full stack product CRUD              |
-| `AuthIntegrationTest`        | Integration | 6     | Auth flow (login, refresh, logout)   |
+The PDF is stored in S3, and its **SHA-256 hash** in PostgreSQL. `verify` recalculates the hash to detect a modified or missing file. Both documents are kept after the product is deleted.
 
-```bash
-# Run all tests
-mvn clean test
+Download links are signed and expire after 24 hours.
 
-# Run only unit tests
-mvn test -Dtest="*Unit*,*Controller*,*Service*,*Repository*"
+**The two PDFs of a product that was added, then deleted:**
 
-# Run only integration tests
-mvn test -Dtest="*Integration*"
-```
+![Product sheet and deletion certificate](docs/archived-documents.png)
 
-Tests use **H2 in-memory database** and a separate `application-test.properties` profile.
+**The same files in the RustFS console:**
+
+![RustFS console showing the two PDFs in the p-product bucket](docs/rustfs-console.png)
+
+**The API still lists them after the deletion:**
+
+![Swagger response listing the documents of a deleted product](docs/swagger-documents.png)
 
 ---
 
 ## Email Notifications
 
-The API sends **asynchronous email notifications** when products are created or deleted, using a **Spring event-driven architecture**.
-**Flow:**
+An email with the document link is sent when a product is created or deleted:
 
 ```
-Controller -> Service -> DB commit -> Event fired -> [Async] Listener -> EmailService -> SMTP
+Service -> DB commit -> Event -> [Async] PDF -> S3 -> Email
 ```
 
-![email Event](docs/email-event-created-product.png)
+It goes to the email address in the user's Keycloak token, and is skipped if there is none. If the PDF can't be created, the email is sent without the link.
+
+Locally, **Mailpit** catches every email: read them at http://localhost:8025. To use a real mail server, set the `MAIL_*` variables below.
+
+![Notification email in Mailpit, with the link to the product sheet](docs/mailpit-email.png)
+
+---
+
+## Monitoring
+
+Prometheus reads the app's metrics every 15 seconds, and Grafana shows them in a ready-made dashboard: http://localhost:3000/d/p-product (`admin` / `admin`).
+
+![Grafana dashboard: app status, products created and deleted, requests, response time, memory, CPU and database connections](docs/grafana-dashboard.png)
+
+Prometheus looks for the app on port 8088 of your computer. In Kubernetes, that means **the `kubectl port-forward` below must be running**; otherwise the dashboard shows **DOWN** even if the app works. To check the connection, open http://localhost:9090/targets.
+
+To change the dashboard, edit it in Grafana, export it as JSON and replace [monitoring/grafana/dashboards/p-product.json](monitoring/grafana/dashboards/p-product.json). Changes made only in Grafana can't be saved.
+
+---
+
+## Deploy to Kubernetes
+
+The chart deploys the app only. PostgreSQL, Keycloak, Mailpit and RustFS keep running in Docker Compose, and the pod reaches them through `host.docker.internal`. This setup is made for the Kubernetes included in Docker Desktop.
+
+**1. Build the image.** Use a new tag for each build, because Kubernetes reuses an image it already has:
+
+```bash
+docker build -t p-product:0.2.1 .
+```
+
+**2. Install or update the app:**
+
+```bash
+helm upgrade --install p-product helm/p-product \
+  --set image.tag=0.2.1 \
+  --set config.datasourceUrl=jdbc:postgresql://host.docker.internal:5432/productdb \
+  --set secrets.datasourcePassword=postgres123 \
+  --set config.keycloakIssuerUri=http://localhost:8180/realms/p-product \
+  --set config.keycloakJwkSetUri=http://host.docker.internal:8180/realms/p-product/protocol/openid-connect/certs \
+  --set config.mailHost=host.docker.internal \
+  --set config.s3Endpoint=http://host.docker.internal:9000
+```
+
+**3. Open access to it:**
+
+```bash
+kubectl rollout status deploy/p-product
+kubectl port-forward svc/p-product 8088:8088
+```
+
+**Useful commands:**
+
+```bash
+kubectl get pods -l app=p-product            # State of the pod
+kubectl logs -f deploy/p-product             # Logs
+kubectl rollout restart deploy/p-product     # Restart, needed after changing only settings
+helm rollback p-product                      # Return to the previous version
+```
+
+What's done and what's next: [Kubernetes roadmap](docs/K8S_HELM_ROADMAP.md).
+
+---
+
+## Running Tests
+
+```bash
+mvn test                               # All tests
+mvn test -Dtest='!*IntegrationTest'    # Unit tests only
+mvn test -Dtest='*IntegrationTest'     # Integration tests only
+```
+
+| Test class               | Type        | Count | Covers                                  |
+|--------------------------|-------------|-------|-----------------------------------------|
+| `ProductIntegrationTest` | Integration | 12    | Products and their documents, end to end |
+| `ProductControllerTest`  | Unit        | 10    | Endpoints and validation                |
+| `ProductServiceImplTest` | Unit        | 14    | Business logic                          |
+| `ProductRepositoryTest`  | Unit        | 9     | Database queries                        |
+| `DocumentServiceTest`    | Unit        | 4     | PDF content and verification            |
+| `EmailServiceImplTest`   | Unit        | 3     | Emails                                  |
+| `S3StorageServiceTest`   | Unit        | 4     | S3 storage                              |
+
+The tests use an H2 in-memory database and need no running services. One S3 test is skipped unless you point it to a real server:
+
+```bash
+S3_TEST_ENDPOINT=http://localhost:9000 mvn test -Dtest=S3StorageServiceTest
+```
 
 ---
 
 ## Environment Variables
 
-All variables have defaults for local development. Override them for production:
+The defaults work for local development.
 
-| Variable                 | Default                            | Description                |
-|--------------------------|------------------------------------|----------------------------|
-| `SPRING_DATASOURCE_URL`  | `jdbc:postgresql://localhost:5432/productdb` | JDBC connection URL |
-| `SPRING_DATASOURCE_USERNAME` | `postgres`                     | Database username          |
-| `SPRING_DATASOURCE_PASSWORD` | `postgres123`                  | Database password          |
-| `JWT_SECRET`             | *(dev key)*                        | Base64-encoded HMAC key    |
-| `JWT_EXPIRATION`         | `300000` (5 min)                   | Access token TTL (ms)      |
-| `JWT_REFRESH_EXPIRATION` | `604800000` (7 days)               | Refresh token TTL (ms)     | 
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `SPRING_DATASOURCE_URL` | `jdbc:postgresql://localhost:5432/productdb` | Database address |
+| `SPRING_DATASOURCE_USERNAME` | `postgres` | Database user |
+| `SPRING_DATASOURCE_PASSWORD` | `postgres123` | Database password |
+| `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI` | `http://localhost:8180/realms/p-product` | Expected token issuer |
+| `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI` | *(found from the issuer)* | Address of Keycloak's keys, if the app can't reach the issuer |
+| `MAIL_HOST`, `MAIL_PORT` | `localhost`, `1025` | Mail server |
+| `MAIL_USERNAME`, `MAIL_PASSWORD` | *(empty)* | Mail login |
+| `MAIL_SMTP_AUTH`, `MAIL_STARTTLS` | `false` | Set to `true` for a real mail server |
+| `S3_ENDPOINT` | `http://localhost:9000` | S3 server; empty for real AWS |
+| `S3_PUBLIC_ENDPOINT` | same as `S3_ENDPOINT` | Address used in download links |
+| `S3_REGION`, `S3_BUCKET` | `us-east-1`, `p-product` | Bucket location and name |
+| `S3_ACCESS_KEY`, `S3_SECRET_KEY` | local development keys | Empty to use the AWS credentials chain |
+| `S3_LINK_VALIDITY` | `24h` | How long download links work |
+
+On real AWS, create the bucket first: the app only creates it on a local server.
+
+---
+
+## Known Limits
+
+- Any logged-in user can delete products: the `ADMIN` and `USER` roles aren't enforced yet.
+- `verify` detects a modified document, but nothing prevents the change (no S3 Object Lock yet).
+- Emails have no sender address, so a real mail server may refuse them.
+- Characters outside the Latin, Greek and Cyrillic alphabets, such as Arabic or emoji, appear as `?` in the PDFs.

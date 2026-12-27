@@ -1,14 +1,14 @@
 # ─── Stage 1: Build ───────────────────────────────────────────────────────────
-FROM maven:3.9.6-eclipse-temurin-17 AS builder
+FROM maven:3.9-eclipse-temurin-17 AS builder
 
 WORKDIR /app
 
 # Copy pom.xml first — leverages Docker layer caching for dependencies
-COPY ./product/pom.xml .
+COPY pom.xml .
 RUN mvn dependency:go-offline -q
 
 # Copy source and build
-COPY ./product/src ./src
+COPY src ./src
 RUN mvn clean package -DskipTests -q
 
 # ─── Stage 2: Run ─────────────────────────────────────────────────────────────

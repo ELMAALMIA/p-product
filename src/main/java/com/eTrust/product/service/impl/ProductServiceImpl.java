@@ -3,6 +3,7 @@ package com.eTrust.product.service.impl;
 import com.eTrust.product.dto.request.ProductRequest;
 import com.eTrust.product.dto.response.ProductResponse;
 import com.eTrust.product.entity.ProductEntity;
+import com.eTrust.product.event.EventUser;
 import com.eTrust.product.event.ProductCreatedEvent;
 import com.eTrust.product.event.ProductDeletedEvent;
 import com.eTrust.product.exception.ResourceNotFoundException;
@@ -14,7 +15,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Primary;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -48,7 +51,7 @@ public class ProductServiceImpl implements ProductService {
         ProductEntity entity = mapper.toEntity(request);
         entity.setInternalReference(generateReference());
         ProductEntity saved = repository.save(entity);
-        eventPublisher.publishEvent(new ProductCreatedEvent(this, saved, getCurrentUserEmail()));
+        eventPublisher.publishEvent(new ProductCreatedEvent(this, saved, getCurrentUser()));
         log.info("Product created id={}", saved.getId());
         return mapper.toResponse(saved);
     }
@@ -82,9 +85,9 @@ public class ProductServiceImpl implements ProductService {
     @Override
     @Transactional
     public void delete(Long id) {
-        if (!repository.existsById(id)) throw new ResourceNotFoundException("Product", id);
-        repository.deleteById(id);
-        eventPublisher.publishEvent(new ProductDeletedEvent(this, id, getCurrentUserEmail()));
+        ProductEntity product = getOrThrow(id);
+        repository.delete(product);
+        eventPublisher.publishEvent(new ProductDeletedEvent(this, product, getCurrentUser()));
         log.info("Product deleted id={}", id);
     }
 
@@ -99,13 +102,18 @@ public class ProductServiceImpl implements ProductService {
         entity.setImage(base64);
         entity.setInternalReference(generateReference());
         ProductEntity saved = repository.save(entity);
-        eventPublisher.publishEvent(new ProductCreatedEvent(this, saved, getCurrentUserEmail()));
+        eventPublisher.publishEvent(new ProductCreatedEvent(this, saved, getCurrentUser()));
         return mapper.toResponse(saved);
     }
 
-    private String getCurrentUserEmail() {
-        String username = SecurityContextHolder.getContext().getAuthentication().getName();
-        return username + "@gmail.com";
+    /** Name and email from the Keycloak token; the email is null when the token has none. */
+    private EventUser getCurrentUser() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication.getPrincipal() instanceof Jwt jwt) {
+            String name = jwt.getClaimAsString("preferred_username");
+            return new EventUser(name != null ? name : jwt.getSubject(), jwt.getClaimAsString("email"));
+        }
+        return new EventUser(authentication.getName(), null);
     }
 
     private String generateReference() {

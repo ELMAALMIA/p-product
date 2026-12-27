@@ -17,6 +17,8 @@ public class EmailServiceImpl implements EmailService {
     private static final String BODY_CREATED     = "Product '%s' with code '%s' has been created.";
     private static final String BODY_DELETED     = "Product with id=%d has been deleted.";
 
+    private static final String BODY_LINK        = "\n\n%s (temporary link):\n%s";
+
     private final JavaMailSender mailSender;
 
     public EmailServiceImpl(JavaMailSender mailSender) {
@@ -25,6 +27,10 @@ public class EmailServiceImpl implements EmailService {
 
     @Override
     public void sendNotification(String to, String subject, String body) {
+        if (to == null || to.isBlank()) {
+            log.warn("[EMAIL] Skipped, user has no email address: subject={}", subject);
+            return;
+        }
         try {
             SimpleMailMessage message = new SimpleMailMessage();
             message.setTo(to);
@@ -38,12 +44,16 @@ public class EmailServiceImpl implements EmailService {
     }
 
     @Override
-    public void sendProductCreatedNotification(String to, String productName, String code) {
-        sendNotification(to, SUBJECT_CREATED, String.format(BODY_CREATED, productName, code));
+    public void sendProductCreatedNotification(String to, String productName, String code, String sheetUrl) {
+        String body = String.format(BODY_CREATED, productName, code);
+        if (sheetUrl != null) body += String.format(BODY_LINK, "Product sheet", sheetUrl);
+        sendNotification(to, SUBJECT_CREATED, body);
     }
 
     @Override
-    public void sendProductDeletedNotification(String to, Long productId) {
-        sendNotification(to, SUBJECT_DELETED, String.format(BODY_DELETED, productId));
+    public void sendProductDeletedNotification(String to, Long productId, String certificateUrl) {
+        String body = String.format(BODY_DELETED, productId);
+        if (certificateUrl != null) body += String.format(BODY_LINK, "Deletion certificate", certificateUrl);
+        sendNotification(to, SUBJECT_DELETED, body);
     }
 }

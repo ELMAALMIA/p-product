@@ -1,0 +1,10 @@
+apiVersion: 1
+
+providers:
+  - name: p-product
+    type: file
+    allowUiUpdates: false
+    # Re-read the files on a timer: file changes are not announced through a Windows folder
+    updateIntervalSeconds: 30
+    options:
+      path: /var/lib/grafana/dashboards
