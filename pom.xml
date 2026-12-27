@@ -22,6 +22,7 @@
         <jjwt.version>0.12.5</jjwt.version>
         <springdoc.version>3.2.1</springdoc.version>
         <awssdk.version>2.61.7</awssdk.version>
+        <pdfbox.version>3.0.8</pdfbox.version>
     </properties>
 
     <dependencyManagement>
@@ -37,6 +38,13 @@
     </dependencyManagement>
 
     <dependencies>
+
+        <!-- PDF documents -->
+        <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>pdfbox</artifactId>
+            <version>${pdfbox.version}</version>
+        </dependency>
 
         <!-- S3 storage -->
         <dependency>

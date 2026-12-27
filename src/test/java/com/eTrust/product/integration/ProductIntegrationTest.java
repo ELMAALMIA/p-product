@@ -1,5 +1,6 @@
 package com.eTrust.product.integration;
 
+import com.eTrust.product.InMemoryStorage;
 import com.eTrust.product.dto.request.ProductRequest;
 import com.eTrust.product.entity.InventoryStatus;
 import com.eTrust.product.repository.ProductRepository;
@@ -13,12 +14,16 @@ import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -38,6 +43,15 @@ class ProductIntegrationTest {
     @Autowired MockMvc mockMvc;
     @Autowired ObjectMapper objectMapper;
     @Autowired ProductRepository productRepository;
+
+    @TestConfiguration
+    static class StorageTestConfig {
+        @Bean
+        @Primary
+        InMemoryStorage inMemoryStorage() {
+            return new InMemoryStorage();
+        }
+    }
 
     @BeforeEach
     void cleanDb() {
@@ -194,6 +208,29 @@ class ProductIntegrationTest {
     void findAll_noAuth_returns401() throws Exception {
         mockMvc.perform(get("/api/v1/products"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @Order(11)
+    @DisplayName("POST /products — archives a product sheet that can be verified")
+    void create_archivesProductSheet() throws Exception {
+        String body = mockMvc.perform(post("/api/v1/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(buildRequest("PROD001"))))
+                .andReturn().getResponse().getContentAsString();
+        String documentsUrl = "/api/v1/products/" + objectMapper.readTree(body).get("id").asLong() + "/documents";
+
+        // Same thread, because the logged-in user is attached to it
+        await().pollInSameThread().untilAsserted(() -> mockMvc.perform(get(documentsUrl)).andExpect(jsonPath("$", hasSize(1))));
+
+        String documents = mockMvc.perform(get(documentsUrl))
+                .andExpect(jsonPath("$[0].type").value("PRODUCT_SHEET"))
+                .andExpect(jsonPath("$[0].createdBy").value("admin"))
+                .andReturn().getResponse().getContentAsString();
+        long documentId = objectMapper.readTree(documents).get(0).get("id").asLong();
+        mockMvc.perform(get("/api/v1/documents/" + documentId + "/verify"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.intact").value(true));
     }
 
     private ProductRequest buildRequest(String code) {

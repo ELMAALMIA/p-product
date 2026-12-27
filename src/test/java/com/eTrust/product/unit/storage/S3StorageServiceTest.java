@@ -90,7 +90,8 @@ class S3StorageServiceTest {
             try {
                 service.store("a/b.txt", CONTENT, "text/plain");
 
-                assertThat(service.read("a/b.txt")).isEqualTo(CONTENT);
+                assertThat(service.read("a/b.txt")).hasValueSatisfying(c -> assertThat(c).isEqualTo(CONTENT));
+                assertThat(service.read("missing.txt")).isEmpty();
                 String link = service.createDownloadLink("a/b.txt");
                 assertThat(get(link).body()).isEqualTo(CONTENT);
                 assertThat(get(link.substring(0, link.indexOf('?'))).statusCode()).isEqualTo(403);

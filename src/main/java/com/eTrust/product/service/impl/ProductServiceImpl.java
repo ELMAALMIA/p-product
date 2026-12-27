@@ -3,6 +3,7 @@ package com.eTrust.product.service.impl;
 import com.eTrust.product.dto.request.ProductRequest;
 import com.eTrust.product.dto.response.ProductResponse;
 import com.eTrust.product.entity.ProductEntity;
+import com.eTrust.product.event.EventUser;
 import com.eTrust.product.event.ProductCreatedEvent;
 import com.eTrust.product.event.ProductDeletedEvent;
 import com.eTrust.product.exception.ResourceNotFoundException;
@@ -50,7 +51,7 @@ public class ProductServiceImpl implements ProductService {
         ProductEntity entity = mapper.toEntity(request);
         entity.setInternalReference(generateReference());
         ProductEntity saved = repository.save(entity);
-        eventPublisher.publishEvent(new ProductCreatedEvent(this, saved, getCurrentUserEmail()));
+        eventPublisher.publishEvent(new ProductCreatedEvent(this, saved, getCurrentUser()));
         log.info("Product created id={}", saved.getId());
         return mapper.toResponse(saved);
     }
@@ -86,7 +87,7 @@ public class ProductServiceImpl implements ProductService {
     public void delete(Long id) {
         if (!repository.existsById(id)) throw new ResourceNotFoundException("Product", id);
         repository.deleteById(id);
-        eventPublisher.publishEvent(new ProductDeletedEvent(this, id, getCurrentUserEmail()));
+        eventPublisher.publishEvent(new ProductDeletedEvent(this, id, getCurrentUser().email()));
         log.info("Product deleted id={}", id);
     }
 
@@ -101,17 +102,18 @@ public class ProductServiceImpl implements ProductService {
         entity.setImage(base64);
         entity.setInternalReference(generateReference());
         ProductEntity saved = repository.save(entity);
-        eventPublisher.publishEvent(new ProductCreatedEvent(this, saved, getCurrentUserEmail()));
+        eventPublisher.publishEvent(new ProductCreatedEvent(this, saved, getCurrentUser()));
         return mapper.toResponse(saved);
     }
 
-    /** Email claim of the caller's Keycloak token, or null when there is none. */
-    private String getCurrentUserEmail() {
+    /** Name and email from the Keycloak token; the email is null when the token has none. */
+    private EventUser getCurrentUser() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication != null && authentication.getPrincipal() instanceof Jwt jwt) {
-            return jwt.getClaimAsString("email");
+        if (authentication.getPrincipal() instanceof Jwt jwt) {
+            String name = jwt.getClaimAsString("preferred_username");
+            return new EventUser(name != null ? name : jwt.getSubject(), jwt.getClaimAsString("email"));
         }
-        return null;
+        return new EventUser(authentication.getName(), null);
     }
 
     private String generateReference() {

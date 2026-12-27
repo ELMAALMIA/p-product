@@ -8,8 +8,11 @@ import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.BucketAlreadyOwnedByYouException;
 import software.amazon.awssdk.services.s3.model.CreateBucketRequest;
 import software.amazon.awssdk.services.s3.model.NoSuchBucketException;
+import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
+
+import java.util.Optional;
 
 @Service
 public class S3StorageService implements StorageService {
@@ -40,8 +43,12 @@ public class S3StorageService implements StorageService {
     }
 
     @Override
-    public byte[] read(String key) {
-        return s3.getObjectAsBytes(r -> r.bucket(properties.bucket()).key(key)).asByteArray();
+    public Optional<byte[]> read(String key) {
+        try {
+            return Optional.of(s3.getObjectAsBytes(r -> r.bucket(properties.bucket()).key(key)).asByteArray());
+        } catch (NoSuchKeyException | NoSuchBucketException e) {
+            return Optional.empty();
+        }
     }
 
     @Override
