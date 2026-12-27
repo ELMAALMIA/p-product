@@ -11,6 +11,7 @@
 - [x] Fixed the token issuer mismatch: the app expects tokens from `http://localhost:8180/realms/p-product` (`config.keycloakIssuerUri`) and fetches the signing keys through `host.docker.internal:8180` (`config.keycloakJwkSetUri`).
 - [x] Stopped rolling upgrades from dropping the tables (`config.jpaDdlAuto: update` in the chart).
 - [x] Verified in the cluster: health `200`, `/api/v1/products` returns `401` without a token and `200` with a valid Keycloak token.
+- [x] Connected Prometheus to `/actuator/prometheus` and added a Grafana dashboard (both run in Docker Compose and need the port-forward).
 
 ## What we want to do next
 
@@ -24,6 +25,5 @@
 ### Medium term: fully in Kubernetes
 
 5. [ ] Run PostgreSQL and Keycloak inside the cluster instead of on the host.
-6. [ ] Connect Prometheus and Grafana to `/actuator/prometheus`.
-7. [ ] Expose the app and Keycloak through an Ingress (optional).
-8. [ ] Automate tests, Docker build, `helm lint` and deployment with CI/CD (Jenkins or GitHub Actions).
+6. [ ] Expose the app and Keycloak through an Ingress (optional).
+7. [ ] Automate tests, Docker build, `helm lint` and deployment with CI/CD (Jenkins or GitHub Actions).

@@ -14,6 +14,7 @@ A RESTful API for managing products, built with **Spring Boot 4.2**. Users log i
 - [API Endpoints](#api-endpoints)
 - [Archived Documents](#archived-documents)
 - [Email Notifications](#email-notifications)
+- [Monitoring](#monitoring)
 - [Deploy to Kubernetes](#deploy-to-kubernetes)
 - [Running Tests](#running-tests)
 - [Environment Variables](#environment-variables)
@@ -32,6 +33,7 @@ A RESTful API for managing products, built with **Spring Boot 4.2**. Users log i
 | File storage  | S3 API (AWS SDK v2), RustFS locally                     |
 | PDF           | Apache PDFBox                                           |
 | Email         | Spring Mail, Mailpit locally                            |
+| Monitoring    | Spring Boot Actuator, Prometheus, Grafana               |
 | Documentation | springdoc-openapi (Swagger UI)                          |
 | Testing       | JUnit 5, Mockito, H2 (in-memory)                        |
 | Deployment    | Docker, Docker Compose, Kubernetes, Helm                |
@@ -62,6 +64,7 @@ src/main/java/com/eTrust/product
 
 helm/p-product/    # Helm chart
 docker/            # Keycloak realm, pgAdmin and PostgreSQL setup
+monitoring/        # Prometheus settings and Grafana dashboard
 postman/           # Postman collection
 ```
 
@@ -233,6 +236,18 @@ Locally, **Mailpit** catches every email: read them at http://localhost:8025. To
 
 ---
 
+## Monitoring
+
+Prometheus reads the app's metrics every 15 seconds, and Grafana shows them in a ready-made dashboard: http://localhost:3000/d/p-product (`admin` / `admin`).
+
+![Grafana dashboard: app status, products created and deleted, requests, response time, memory, CPU and database connections](docs/grafana-dashboard.png)
+
+Prometheus looks for the app on port 8088 of your computer. In Kubernetes, that means **the `kubectl port-forward` below must be running**; otherwise the dashboard shows **DOWN** even if the app works. To check the connection, open http://localhost:9090/targets.
+
+To change the dashboard, edit it in Grafana, export it as JSON and replace [monitoring/grafana/dashboards/p-product.json](monitoring/grafana/dashboards/p-product.json). Changes made only in Grafana can't be saved.
+
+---
+
 ## Deploy to Kubernetes
 
 The chart deploys the app only. PostgreSQL, Keycloak, Mailpit and RustFS keep running in Docker Compose, and the pod reaches them through `host.docker.internal`. This setup is made for the Kubernetes included in Docker Desktop.
@@ -330,6 +345,5 @@ On real AWS, create the bucket first: the app only creates it on a local server.
 
 - Any logged-in user can delete products: the `ADMIN` and `USER` roles aren't enforced yet.
 - `verify` detects a modified document, but nothing prevents the change (no S3 Object Lock yet).
-- Prometheus and Grafana run, but aren't connected to the app yet.
 - Emails have no sender address, so a real mail server may refuse them.
 - Characters outside the Latin, Greek and Cyrillic alphabets, such as Arabic or emoji, appear as `?` in the PDFs.
